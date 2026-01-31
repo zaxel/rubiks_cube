@@ -1,0 +1,1 @@
+﻿export type colorsType = "yellow" | "white" | "blue" | "green" | "orange" | "red";
