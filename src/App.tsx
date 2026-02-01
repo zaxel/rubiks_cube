@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Environment, Html, OrbitControls } from '@react-three/drei'
+import { Environment, Html, OrbitControls, Stats } from '@react-three/drei'
 import { Suspense, useMemo, useRef, useState } from 'react';
 import Cubie from './components/Cubie';
 
@@ -12,112 +13,153 @@ function App() {
   const cubieWidth = 2;
 
   const [rotateGroup, setRotateGroup] = useState<[number, number, number] | null>(null);
-
   const draggingAxis = useRef<"x" | "y" | "z" | null>(null);
   const dragDeltaRef = useRef<[number, number]>([0, 0]);
   const sliceGroupsRef = useRef<{ [key: string]: THREE.Group }>({});
+  const cubiePositionsRef = useRef<Record<string, [number, number, number]>>({});
   const cubieRefsRef = useRef<{ [key: string]: THREE.Group }>({});
-  const hasReparented = useRef(false);
-  const controlsRef = useRef<any>(null);
+  const controlsRef = useRef<OrbitControlsImpl>(null)
+  const hasReparentedRef = useRef<Record<string, boolean>>({});
+  const dragOwnerRef = useRef<THREE.Group | null>(null);
+
+  const setDragOwner = (group: THREE.Group | null) => {
+    dragOwnerRef.current = group;
+  };
 
   const setDraggingAxis = (axis: "x" | "y" | "z" | null) => {
     draggingAxis.current = axis;
-    
-    // When axis is determined, reparent ALL cubies in the slice
-    if (axis && rotateGroup && !hasReparented.current) {
-      const sliceKey = `${axis}-${rotateGroup[axis === 'x' ? 0 : axis === 'y' ? 1 : 2]}`;
-      const sliceGroup = sliceGroupsRef.current[sliceKey];
-      
-      if (!sliceGroup) {
-        console.error('Slice group not found:', sliceKey);
-        return;
-      }
+    if (!axis || !rotateGroup) return;
 
-      // Reparent all cubies in this slice
-      Object.entries(cubieRefsRef.current).forEach(([key, cubieGroup]) => {
-        const [cx, cy, cz] = key.split('-').map(Number);
-        const shouldRotate =
-          (axis === "x" && cx === rotateGroup[0]) ||
-          (axis === "y" && cy === rotateGroup[1]) ||
-          (axis === "z" && cz === rotateGroup[2]);
+    const sliceIndex =
+      axis === "x" ? rotateGroup[0] :
+        axis === "y" ? rotateGroup[1] :
+          rotateGroup[2];
 
-        if (shouldRotate && cubieGroup.parent) {
-          // Store original parent on the cubie
-          (cubieGroup as any).originalParent = cubieGroup.parent;
-          
-          // Get world transform
-          const worldPos = new THREE.Vector3();
-          const worldQuat = new THREE.Quaternion();
-          const worldScale = new THREE.Vector3();
-          cubieGroup.getWorldPosition(worldPos);
-          cubieGroup.getWorldQuaternion(worldQuat);
-          cubieGroup.getWorldScale(worldScale);
+    const sliceKey = `${axis}-${sliceIndex}`;
 
-          // Reparent to slice group
-          sliceGroup.add(cubieGroup);
+    const sliceGroup = sliceGroupsRef.current[sliceKey];
+    if (!sliceGroup || hasReparentedRef.current[sliceKey]) return;
 
-          // Restore world transform
-          cubieGroup.position.copy(sliceGroup.worldToLocal(worldPos));
-          cubieGroup.quaternion.copy(worldQuat);
-          cubieGroup.scale.copy(worldScale);
-        }
-      });
-      
-      hasReparented.current = true;
-    }
+    Object.entries(cubieRefsRef.current).forEach(([key, cubieGroup]) => {
+      const [cx, cy, cz] = key.split("-").map(Number);
+
+      const shouldRotate =
+        (axis === "x" && cx === rotateGroup[0]) ||
+        (axis === "y" && cy === rotateGroup[1]) ||
+        (axis === "z" && cz === rotateGroup[2]);
+
+      if (!shouldRotate) return;
+
+      // Save current world state BEFORE reparenting
+      const worldPos = new THREE.Vector3();
+      const worldQuat = new THREE.Quaternion();
+      cubieGroup.updateWorldMatrix(true, false);
+      cubieGroup.getWorldPosition(worldPos);
+      cubieGroup.getWorldQuaternion(worldQuat);
+
+      // Reparent
+      sliceGroup.add(cubieGroup);
+    });
+
+    hasReparentedRef.current[sliceKey] = true;
   };
+
+  function resetRotation() {
+    if (!rotateGroup || !draggingAxis.current) return;
+
+    const axis = draggingAxis.current;
+    const sliceIndex = axis === "x" ? rotateGroup[0] :
+      axis === "y" ? rotateGroup[1] :
+        rotateGroup[2];
+
+    const sliceKey = `${axis}-${sliceIndex}`;
+    const sliceGroup = sliceGroupsRef.current[sliceKey];
+    if (!sliceGroup) return;
+
+    const sceneRoot = sliceGroup.parent;
+    if (!sceneRoot) return;
+
+    // We take the FINAL rotation of the slice (after snapping)
+    const sliceQuat = new THREE.Quaternion();
+    sliceGroup.getWorldQuaternion(sliceQuat);   
+
+    [...sliceGroup.children].forEach((child) => {
+      // Optional: find key (mostly for logging / debugging)
+      const keyEntry = Object.entries(cubieRefsRef.current).find(([_, g]) => g === child);
+      const key = keyEntry ? keyEntry[0] : null;
+
+      child.updateWorldMatrix(true, false);
+      const worldPos = new THREE.Vector3();
+      const worldQuat = new THREE.Quaternion();
+      child.getWorldPosition(worldPos);
+      child.getWorldQuaternion(worldQuat);
+
+      sceneRoot.attach(child);
+
+      if (key) {
+        // log what happened
+        // console.log(`reset ${key} → pos ${worldPos.x.toFixed(2)},${worldPos.y.toFixed(2)},${worldPos.z.toFixed(2)}`);
+      }
+    });
+
+    sliceGroup.rotation.set(0, 0, 0);
+
+    // Important: allow next drag to reparent again
+    delete hasReparentedRef.current[sliceKey];
+
+    rebuildCubieKeysFromPositions();
+  }
+
 
   const setDragDelta = (d: [number, number]) => {
     dragDeltaRef.current = d;
   };
 
-  console.log(cubieRefsRef.current)
-
-          
   const setCubieRefsRef = (key: string, val: THREE.Group) => {
     cubieRefsRef.current[key] = val;
+    cubiePositionsRef.current[key] = key.split("-").map(Number) as [number, number, number];
   }
-  const deleteCubieRefsRef = (key: string ) => {
+  const deleteCubieRefsRef = (key: string) => {
     delete cubieRefsRef.current[key];
   }
 
-
   const pointerMissedHandler = () => {
+    if(!controlsRef || !controlsRef.current)return;
     controlsRef.current.enabled = true;
   };
 
-  // Reset function for pointer up
-  const resetRotation = () => {
-    if (!rotateGroup || !draggingAxis.current) return;
 
-    const sliceKey = `${draggingAxis.current}-${rotateGroup[draggingAxis.current === 'x' ? 0 : draggingAxis.current === 'y' ? 1 : 2]}`;
-    const sliceGroup = sliceGroupsRef.current[sliceKey];
+  function rebuildCubieKeysFromPositions() {
+    const newRefs: Record<string, THREE.Group> = {};
+    const newPositions: Record<string, [number, number, number]> = {};
 
-    if (sliceGroup) {
-      // Move all cubies back to original parents
-      [...sliceGroup.children].forEach((child) => {
-        const originalParent = (child as any).originalParent;
-        if (originalParent) {
-          const worldPos = new THREE.Vector3();
-          const worldQuat = new THREE.Quaternion();
-          child.getWorldPosition(worldPos);
-          child.getWorldQuaternion(worldQuat);
+    Object.values(cubieRefsRef.current).forEach((group) => {
+      if (!group) return;
 
-          originalParent.add(child);
+      group.updateWorldMatrix(true, false);
+      const worldPos = new THREE.Vector3();
+      group.getWorldPosition(worldPos);
 
-          child.position.copy(originalParent.worldToLocal(worldPos));
-          (child as THREE.Group).quaternion.copy(worldQuat);
+      // Snap with rounding, but clamp to valid range to avoid -1 or 3
+      const snap = (v: number) => {
+        let idx = Math.round((v / cubieWidth) + offset);
+        idx = Math.max(0, Math.min(dim - 1, idx)); // force clamp
+        return idx;
+      };
 
-          delete (child as any).originalParent;
-        }
-      });
+      const gx = snap(worldPos.x);
+      const gy = snap(worldPos.y);
+      const gz = snap(worldPos.z);
 
-      // Reset slice rotation
-      sliceGroup.rotation.set(0, 0, 0);
-    }
+      const key = `${gx}-${gy}-${gz}`;
 
-    hasReparented.current = false;
-  };
+      newRefs[key] = group;
+      newPositions[key] = [gx, gy, gz];
+    });
+
+    cubieRefsRef.current = newRefs;
+    cubiePositionsRef.current = newPositions;
+  }
 
   const offset = (dim - 1) / 2;
 
@@ -134,9 +176,14 @@ function App() {
           setCubieRefsRef={setCubieRefsRef}
           deleteCubieRefsRef={deleteCubieRefsRef}
           controlsRef={controlsRef}
-          clickedCobie={rotateGroup}
+          rotateGroup={rotateGroup}
           setRotateGroup={setRotateGroup}
           resetRotation={resetRotation}
+
+          dragOwnerRef={dragOwnerRef}
+          setDragOwner={setDragOwner}
+          hasReparentedRef={hasReparentedRef}
+
           width={cubieWidth}
           key={`${x}-${y}-${z}`}
           pos={[(x - offset) * cubieWidth, (y - offset) * cubieWidth, (z - offset) * cubieWidth]}
@@ -169,6 +216,7 @@ function App() {
           shadow-camera-top={30}
           shadow-camera-bottom={-30}
         />
+        <Stats />
         <Suspense fallback={<Html center>
           <div className="text-2xl text-gray-200">
             Loading…
