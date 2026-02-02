@@ -1,14 +1,14 @@
 ﻿// export function getRotationInfo(face: "F" | "B" | "U" | "D" | "L" | "R", dragType: 'horizontal' | 'vertical'): RotationInfo {
 //   const horizontalFirst = dragType === 'horizontal';
 
-import type { RotationInfo } from "../const/types";
+import type { RotationInfoType } from "../const/types";
 
 
 
 export function getRotationInfo(
   face: "F" | "B" | "U" | "D" | "L" | "R",
   dragType: "horizontal" | "vertical"
-) {
+): RotationInfoType {
   const h = dragType === "horizontal";
 
   switch (face) {
