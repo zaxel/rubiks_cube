@@ -22,21 +22,33 @@ function App() {
   const hasReparentedRef = useRef<Record<string, boolean>>({});
   const dragOwnerRef = useRef<THREE.Group | null>(null);
 
+
+  const clickedFaceRef = useRef<"F" | "B" | "U" | "D" | "L" | "R" | null>(null);
+  const currentFrontFaceRef = useRef<'F' | 'B' | 'U' | 'D' | 'L' | 'R' | null>(null);
+
+
+
+  const activeRotationAxis = useRef<"x" | "y" | "z" | null>(null);
+
+  const setActiveRotationAxis = (axis: "x" | "y" | "z" | null) => {
+    if(!activeRotationAxis) return;
+    activeRotationAxis.current = axis;
+  }
+
   const setDragOwner = (group: THREE.Group | null) => {
     dragOwnerRef.current = group;
   };
 
   const setDraggingAxis = (axis: "x" | "y" | "z" | null) => {
-    draggingAxis.current = axis;
-    if (!axis || !rotateGroup) return;
+    draggingAxis.current = axis; // optional, for legacy
+    const effectiveAxis = activeRotationAxis.current || axis; // prefer active
+    if (!effectiveAxis || !rotateGroup) return;
 
-    const sliceIndex =
-      axis === "x" ? rotateGroup[0] :
-        axis === "y" ? rotateGroup[1] :
-          rotateGroup[2];
+    const sliceIndex = effectiveAxis === "x" ? rotateGroup[0] :
+      effectiveAxis === "y" ? rotateGroup[1] :
+        rotateGroup[2];
 
-    const sliceKey = `${axis}-${sliceIndex}`;
-
+    const sliceKey = `${effectiveAxis}-${sliceIndex}`;
     const sliceGroup = sliceGroupsRef.current[sliceKey];
     if (!sliceGroup || hasReparentedRef.current[sliceKey]) return;
 
@@ -81,7 +93,7 @@ function App() {
 
     // We take the FINAL rotation of the slice (after snapping)
     const sliceQuat = new THREE.Quaternion();
-    sliceGroup.getWorldQuaternion(sliceQuat);   
+    sliceGroup.getWorldQuaternion(sliceQuat);
 
     [...sliceGroup.children].forEach((child) => {
       // Optional: find key (mostly for logging / debugging)
@@ -124,7 +136,7 @@ function App() {
   }
 
   const pointerMissedHandler = () => {
-    if(!controlsRef || !controlsRef.current)return;
+    if (!controlsRef || !controlsRef.current) return;
     controlsRef.current.enabled = true;
   };
 
@@ -183,6 +195,17 @@ function App() {
           dragOwnerRef={dragOwnerRef}
           setDragOwner={setDragOwner}
           hasReparentedRef={hasReparentedRef}
+
+
+
+          clickedFaceRef={clickedFaceRef}
+
+
+          activeRotationAxis={activeRotationAxis}
+          setActiveRotationAxis={setActiveRotationAxis}
+
+
+          currentFrontFaceRef={currentFrontFaceRef}
 
           width={cubieWidth}
           key={`${x}-${y}-${z}`}
