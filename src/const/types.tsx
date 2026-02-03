@@ -51,3 +51,13 @@ export type RotateSliceType = {
      dragDeltaRef: (delta: [number, number]) => void, 
      sliceGroupsRef: React.RefObject<{ [key: string]: THREE.Group }>
 }
+
+export interface FaceHit {
+  face: 'F' | 'B' | 'U' | 'D' | 'L' | 'R';
+  cubieGroup: THREE.Group;       // the <group> of the cubie that was hit
+  faceMesh: THREE.Mesh;          // the actual plane mesh (sticker)
+  point: THREE.Vector3;          // world-space intersection point (optional, useful for drag start pos)
+  axis: 'x' | 'y' | 'z';
+  sign: 1 | -1;
+  cubeMapPosId: number;
+}

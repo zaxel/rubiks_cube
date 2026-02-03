@@ -2,18 +2,17 @@
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import Cubie from '../components/Cubie';
-import { cleanupAllSlices, detectFrontFace, rotateSlice } from '../utils/cubieHelpFunctions';
+import { cleanupAllSlices, detectFrontFace, detectPointerOverFace, getFixedMapId, rotateSlice } from '../utils/cubieHelpFunctions';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { getRotationInfo } from '../utils/getRotationInfo';
 import type { RotationInfoType } from '../const/types';
+import { FACE_NORMALS } from '../const/faceNormals';
 
 const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl | null> }) => {
     const dim = 3;
     const cubieWidth = 2;
 
-
-    const { camera } = useThree();
-
+    const { camera, scene } = useThree();
 
     const prevPointer = useRef(new THREE.Vector2());
     const isDragging = useRef(false);
@@ -21,7 +20,6 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
 
     // Cached rotation info – locked in once the drag axis is decided, used for the rest of the drag
     const cachedRotationInfo = useRef<RotationInfoType | null>(null);
-
 
     const [rotateGroup, setRotateGroup] = useState<[number, number, number] | null>(null);
     const draggingAxis = useRef<"x" | "y" | "z" | null>(null);
@@ -32,12 +30,8 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
     const hasReparentedRef = useRef<Record<string, boolean>>({});
     const dragOwnerRef = useRef<THREE.Group | null>(null);
 
-
     const clickedFaceRef = useRef<"F" | "B" | "U" | "D" | "L" | "R" | null>(null);
     const currentFrontFaceRef = useRef<'F' | 'B' | 'U' | 'D' | 'L' | 'R' | null>(null);
-
-
-
     const activeRotationAxis = useRef<"x" | "y" | "z" | null>(null);
 
     const setActiveRotationAxis = (axis: "x" | "y" | "z" | null) => {
@@ -86,16 +80,16 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
         hasReparentedRef.current[sliceKey] = true;
     };
 
-
-
     const setDragDelta = (d: [number, number]) => {
         dragDeltaRef.current = d;
     };
 
     const setCubieRefsRef = (key: string, val: THREE.Group) => {
+        // console.log('ref setting', mountedCount)
         cubieRefsRef.current[key] = val;
         cubiePositionsRef.current[key] = key.split("-").map(Number) as [number, number, number];
     }
+
     const deleteCubieRefsRef = (key: string) => {
         delete cubieRefsRef.current[key];
     }
@@ -166,7 +160,6 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
             sceneRoot.attach(child);
 
             if (key) {
-                // log what happened
                 // console.log(`reset ${key} → pos ${worldPos.x.toFixed(2)},${worldPos.y.toFixed(2)},${worldPos.z.toFixed(2)}`);
             }
         });
@@ -177,6 +170,24 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
         delete hasReparentedRef.current[sliceKey];
 
         rebuildCubieKeysFromPositions();
+
+        if (activeRotationAxis.current && rotateGroup) {
+            const axis = activeRotationAxis.current;
+            const sliceIdx = axis === 'x' ? rotateGroup[0] : axis === 'y' ? rotateGroup[1] : rotateGroup[2];
+            console.log(axis, sliceIdx)
+            setTimeout(()=>{
+                updateCubeMapPosIdsInSlice(axis, sliceIdx); 
+
+            },16)
+        }
+
+        completingRotationOn.current = false;
+            setDragOwner(null);
+            // setActiveRotationAxis(null)
+            activeRotationAxis.current = null;
+            cachedRotationInfo.current = null; 
+            if (rotateGroup) setRotateGroup(null);
+            if (controlsRef.current) controlsRef.current.enabled = true;
     }
 
     const onPointerDownHandler = (e: ThreeEvent<PointerEvent>, clickedGroup: THREE.Group) => {
@@ -189,7 +200,8 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
 
         // ── Reset all per-drag state ──
         setDraggingAxis(null);
-        setActiveRotationAxis(null);
+        // setActiveRotationAxis(null);
+        activeRotationAxis.current = null;
         cachedRotationInfo.current = null;
         prevPointer.current.set(e.pointer.x, e.pointer.y);
         setDragOwner(dragOwnerRef.current);
@@ -198,9 +210,20 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
         // ── Detect current front face from camera direction ──
         currentFrontFaceRef.current = detectFrontFace(camera);
 
+
+        // ── Detect current cubie face under pointer ──
+        const coubieFace = detectPointerOverFace(e.pointer, camera, scene);
+        if (coubieFace) {
+            console.log(coubieFace.cubeMapPosId);
+        }
+
         // ── Set rotateGroup from this cubie's current position ──
         const currentKey = Object.entries(cubieRefsRef.current)
             .find(([_, group]) => group === dragOwnerRef.current)?.[0];
+
+        // console.log(currentFrontFaceRef.current)
+        console.log(dragOwnerRef.current)
+        // console.log(currentKey)
 
         if (currentKey) {
             const pos = currentKey.split("-").map(Number) as [number, number, number];
@@ -216,11 +239,7 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
         if (!intersection?.object?.userData) return;
 
         const clickedPhysicalFace = intersection.object.userData.face as "F" | "B" | "U" | "D" | "L" | "R" | undefined;
-
-        // Use the current front face for axis decisions; fall back to the physical clicked face
-        // if front detection somehow failed (shouldn't happen, but safe)
         clickedFaceRef.current = currentFrontFaceRef.current ?? clickedPhysicalFace ?? null;
-
     };
 
 
@@ -243,11 +262,13 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
                     const dragType = isHorizontal ? 'horizontal' : 'vertical';
                     const info = getRotationInfo(face, dragType);
 
-                    // Lock in both the axis and the full RotationInfo
-                    setActiveRotationAxis(info.worldAxis)
-                    cachedRotationInfo.current = info;
+                    // console.log({dx, dy});
+                    // console.log({info});
+                    // console.log({ face });
 
-                    // Trigger reparenting
+                    // Lock in both the axis and the full RotationInfo
+                    activeRotationAxis.current = info.worldAxis;
+                    cachedRotationInfo.current = info;
                     setDraggingAxis(info.worldAxis);
                 }
             }
@@ -278,7 +299,7 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
 
         window.addEventListener('pointerup', onPointerUp);
         return () => window.removeEventListener('pointerup', onPointerUp);
-    }, []); // ← no dependencies needed
+    }, []); 
 
 
 
@@ -303,20 +324,77 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
 
         if (Math.abs(diff) < 0.001) {
             sliceGroup.rotation[axis] = target;
-
-            completingRotationOn.current = false;
             resetRotation();
-
-            setDragOwner(null);
-            // activeRotationAxis.current = null;
-            setActiveRotationAxis(null)
-            cachedRotationInfo.current = null; // ← clear cache for next drag
-            if (rotateGroup) setRotateGroup(null);
-            if (controlsRef.current) controlsRef.current.enabled = true;
         }
     }
 
+    function updateCubeMapPosIdsInSlice(axis: 'x' | 'y' | 'z', sliceIdx: number) {
+        // Collect affected cubies from current refs (after rebuildCubieKeysFromPositions)
+        const affectedCubies: THREE.Group[] = [];
 
+        Object.values(cubieRefsRef.current).forEach((group) => {
+            if (!group) return;
+            const pos = new THREE.Vector3();
+            group.getWorldPosition(pos);
+
+            const gx = Math.round((pos.x / cubieWidth) + offset);
+            const gy = Math.round((pos.y / cubieWidth) + offset);
+            const gz = Math.round((pos.z / cubieWidth) + offset);
+
+            let inSlice = false;
+            if (axis === 'x') inSlice = gx === sliceIdx;
+            else if (axis === 'y') inSlice = gy === sliceIdx;
+            else if (axis === 'z') inSlice = gz === sliceIdx;
+
+            if (inSlice) affectedCubies.push(group);
+        });
+
+
+        // Update each sticker in affected cubies
+        affectedCubies.forEach((cubie) => {
+            const gridPos = new THREE.Vector3();
+            cubie.getWorldPosition(gridPos);
+            const gx = Math.round((gridPos.x / cubieWidth) + offset);
+            const gy = Math.round((gridPos.y / cubieWidth) + offset);
+            const gz = Math.round((gridPos.z / cubieWidth) + offset);
+
+            cubie.traverse((obj) => {
+                if (!(obj instanceof THREE.Mesh) || !obj.userData?.face) return;
+
+                // Get world normal of this sticker
+                const localNormal = new THREE.Vector3();
+                switch (obj.userData.face) {
+                    case 'F': localNormal.set(0, 0, 1); break;
+                    case 'B': localNormal.set(0, 0, -1); break;
+                    case 'U': localNormal.set(0, 1, 0); break;
+                    case 'D': localNormal.set(0, -1, 0); break;
+                    case 'L': localNormal.set(-1, 0, 0); break;
+                    case 'R': localNormal.set(1, 0, 0); break;
+                }
+
+                const worldNormal = localNormal.applyQuaternion(cubie.quaternion).normalize();
+
+                // Find closest world face
+                let bestFace: 'U' | 'D' | 'F' | 'B' | 'L' | 'R' | null = null;
+                let bestDot = 0.707; // cos(45°)
+
+                FACE_NORMALS.forEach((candidate) => {
+                    const dot = worldNormal.dot(candidate.normal);
+                    if (dot > bestDot) {
+                        bestDot = dot;
+                        bestFace = candidate.face;
+                    }
+                });
+
+                if (!bestFace) {
+                    console.warn('No best face for sticker at grid', gx, gy, gz);
+                    return;
+                }
+                // console.log(`Mesh originally ${obj.userData.face}, now pointing ${bestFace}, at grid (${gx},${gy},${gz}), ID: ${obj.userData.cubeMapPosId} → ${getFixedMapId(gx, gy, gz, bestFace)}`);
+                obj.userData.cubeMapPosId = getFixedMapId(gx, gy, gz, bestFace);
+            });
+        });
+    }
 
     const offset = (dim - 1) / 2;
 

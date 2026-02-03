@@ -3,6 +3,7 @@ import { colors } from '../const/colors';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { CubieType } from '../const/types';
+import { getFixedMapId } from '../utils/cubieHelpFunctions';
 
 
 
@@ -26,37 +27,37 @@ const Cubie = ({x, y, z, pos, width, onPointerDown, setCubieRefsRef, deleteCubie
             onPointerDown={(e)=>onPointerDown?.(e, groupRef.current)}
         >
             {/* Front (+Z) */}
-            <mesh position={[0, 0, width / 2]} userData={{ axis: 'z', sign: 1, face: 'F' }}>
+            <mesh position={[0, 0, width / 2]} userData={{ axis: 'z', sign: 1, face: 'F', cubeMapPosId: getFixedMapId(x, y, z, 'F') }}>
                 <planeGeometry args={[width, width]} />
                 <meshStandardMaterial color={colors.F} />
                 <Edges threshold={Math.PI / 2} color="black" lineWidth={lineWidth} />
             </mesh>
             {/* Back (-Z) */}
-            <mesh position={[0, 0, -width / 2]} rotation={[Math.PI, 0, 0]} userData={{ axis: 'z', sign: -1, face: 'B' }}>
+            <mesh position={[0, 0, -width / 2]} rotation={[Math.PI, 0, 0]} userData={{ axis: 'z', sign: -1, face: 'B', cubeMapPosId: getFixedMapId(x, y, z, 'B') }}>
                 <planeGeometry args={[width, width]} />
                 <meshStandardMaterial color={colors.B} />
                 <Edges threshold={Math.PI / 2} color="black" lineWidth={lineWidth} />
             </mesh>
             {/* Up (+Y) */}
-            <mesh position={[0, width / 2, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ axis: 'y', sign: 1, face: 'U' }}>
+            <mesh position={[0, width / 2, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ axis: 'y', sign: 1, face: 'U', cubeMapPosId: getFixedMapId(x, y, z, 'U') }}>
                 <planeGeometry args={[width, width]} />
                 <meshStandardMaterial color={colors.U} />
                 <Edges threshold={Math.PI / 2} color="black" lineWidth={lineWidth} />
             </mesh>
             {/* Down (-Y) */}
-            <mesh position={[0, -width / 2, 0]} rotation={[Math.PI / 2, 0, 0]} userData={{ axis: 'y', sign: -1, face: 'D' }}>
+            <mesh position={[0, -width / 2, 0]} rotation={[Math.PI / 2, 0, 0]} userData={{ axis: 'y', sign: -1, face: 'D', cubeMapPosId: getFixedMapId(x, y, z, 'D') }}>
                 <planeGeometry args={[width, width]} />
                 <meshStandardMaterial color={colors.D} />
                 <Edges threshold={Math.PI / 2} color="black" lineWidth={lineWidth} />
             </mesh>
             {/* Right (+X) */}
-            <mesh position={[width / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]} userData={{ axis: 'x', sign: 1, face: 'R' }}>
+            <mesh position={[width / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]} userData={{ axis: 'x', sign: 1, face: 'R', cubeMapPosId: getFixedMapId(x, y, z, 'R') }}>
                 <planeGeometry args={[width, width]} />
                 <meshStandardMaterial color={colors.R} />
                 <Edges threshold={Math.PI / 2} color="black" lineWidth={lineWidth} />
             </mesh>
             {/* Left (-X) */}
-            <mesh position={[-width / 2, 0, 0]} rotation={[0, -Math.PI / 2, 0]} userData={{ axis: 'x', sign: -1, face: 'L' }}>
+            <mesh position={[-width / 2, 0, 0]} rotation={[0, -Math.PI / 2, 0]} userData={{ axis: 'x', sign: -1, face: 'L', cubeMapPosId: getFixedMapId(x, y, z, 'L') }}>
                 <planeGeometry args={[width, width]} />
                 <meshStandardMaterial color={colors.L} />
                 <Edges threshold={Math.PI / 2} color="black" lineWidth={lineWidth} />
