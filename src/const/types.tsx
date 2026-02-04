@@ -6,32 +6,10 @@ export type colorsType = "yellow" | "white" | "blue" | "green" | "orange" | "red
 export type RotationInfoType = { 
     worldAxis: "x" | "y" | "z";
     useDelta: "x" | "y";
-    clockwiseSign: 1 | -1;
+    clockwiseSign: 1 | -1; 
     sliceKey: string;
 };
 
-
-// export type CubeType = {
-//     rotateGroup: [number, number, number] | null,
-//     setRotateGroup: (pos: [number, number, number] | null) => void,
-//     controlsRef: React.RefObject<OrbitControlsImpl | null>,
-//     draggingAxis: React.RefObject<"x" | "y" | "z" | null>;
-//     setDraggingAxis: (axis: "x" | "y" | "z" | null) => void;
-//     dragDeltaRef: React.RefObject<[number, number]>;
-//     setDragDelta: (delta: [number, number]) => void;
-//     sliceGroupsRef: React.RefObject<{ [key: string]: THREE.Group }>;
-//     cubieRefsRef: React.RefObject<{ [key: string]: THREE.Group }>;
-//     setCubieRefsRef: (key: string, value: THREE.Group) => void;
-//     deleteCubieRefsRef: (key: string) => void;
-//     hasReparentedRef: React.RefObject<Record<string, boolean>>;
-//     dragOwnerRef: React.RefObject<THREE.Group | null>;
-//     setDragOwner: (group: THREE.Group | null) => void;
-//     clickedFaceRef: React.RefObject<"F" | "B" | "U" | "D" | "L" | "R" | null>;
-//     activeRotationAxis: React.RefObject<"x" | "y" | "z" | null>;
-//     setActiveRotationAxis: (axis: "x" | "y" | "z" | null) => void;
-//     resetRotation: () => void;
-//     currentFrontFaceRef: React.RefObject<'F' | 'B' | 'U' | 'D' | 'L' | 'R' | null>;
-// } 
 
 export type CubieType = {
     pos: [number, number, number],
@@ -58,7 +36,7 @@ export type RotateSliceTypeP = {
 
 export type RotateSliceType = {
     cachedRotationInfo: React.RefObject<RotationInfoType | null>,
-    dragDeltaRef: (delta: [number, number]) => void,
+    dragDeltaRef: React.RefObject<[number, number]>,
     sliceGroupsRef: React.RefObject<{ [key: string]: THREE.Group }>
 }
 
@@ -82,3 +60,26 @@ export type Enumerate<N extends number, Acc extends number[] = []> = Acc['length
 export type IntRange<F extends number, T extends number> = Exclude<Enumerate<T>, Enumerate<F>>;
 
 export type ZeroToFiftyThree = IntRange<0, 53>;
+
+
+
+export type Move = {
+    axis: 'x' | 'y' | 'z';
+    sliceIndex: number;
+    direction: 1 | -1; // 1 for clockwise, -1 for counter-clockwise
+};
+
+export type MoveHistory = Move[];
+
+
+export type CubeHandle = {
+    scrambleCube: (moveCount?: number) => void;
+    solveCube: () => void;
+    getMoveHistory: () => MoveHistory;
+    clearHistory: () => void;
+};
+
+export type RebuildCubieKeysFromPositionsProps = {
+    cubieRefsRef: React.RefObject<{ [key: string]: THREE.Group }>,
+    cubiePositionsRef: React.RefObject<Record<string, [number, number, number]>>
+}

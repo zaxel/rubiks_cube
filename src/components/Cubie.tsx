@@ -1,30 +1,40 @@
 ﻿import { Edges } from '@react-three/drei';
 import { colors } from '../const/colors';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { CubieType } from '../const/types';
 import { getFixedMapId } from '../utils/cubieHelpFunctions';
 
 
 
-const Cubie = ({x, y, z, pos, width, onPointerDown, setCubieRefsRef, deleteCubieRefsRef}: CubieType) => { 
+const Cubie = ({ x, y, z, pos, width, onPointerDown, setCubieRefsRef, deleteCubieRefsRef }: CubieType) => {
     const lineWidth = 8;
     const groupRef = useRef<THREE.Group>(null!);
 
-        useEffect(() => {
-            if (groupRef.current) {
-                setCubieRefsRef(`${x}-${y}-${z}`, groupRef.current);
-            }
-            return () => {
-                deleteCubieRefsRef(`${x}-${y}-${z}`);
-            };
-        }, [x, y, z]);
-    
+    const handlePointerOver = useCallback(() => {
+        document.body.style.cursor = 'pointer';
+    }, []);
+
+    const handlePointerOut = useCallback(() => {
+        document.body.style.cursor = 'auto';
+    }, []);
+
+    useEffect(() => {
+        if (groupRef.current) {
+            setCubieRefsRef(`${x}-${y}-${z}`, groupRef.current);
+        }
+        return () => {
+            deleteCubieRefsRef(`${x}-${y}-${z}`);
+        };
+    }, [x, y, z]);
+
 
     return (
         <group ref={groupRef}
             position={pos}
-            onPointerDown={(e)=>onPointerDown?.(e, groupRef.current)}
+            onPointerDown={(e) => onPointerDown?.(e, groupRef.current)}
+            onPointerOver={handlePointerOver}
+            onPointerOut={handlePointerOut}
         >
             {/* Front (+Z) */}
             <mesh position={[0, 0, width / 2]} userData={{ axis: 'z', sign: 1, face: 'F', cubeMapPosId: getFixedMapId(x, y, z, 'F') }}>
