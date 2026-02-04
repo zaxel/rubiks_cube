@@ -1,7 +1,6 @@
 ﻿import * as THREE from 'three';
 import { FACE_NORMALS } from '../const/faceNormals';
-import type { FaceHit, RotateSliceType, RotateSliceTypeU } from '../const/types';
-import { FACE_OFFSETS } from '../const/faceOffsets';
+import type { FaceHit, RotateSliceType } from '../const/types';
 
 /** Determine which cube face is most facing the camera right now. */
 export function detectFrontFace(camera: THREE.Camera): "F" | "B" | "U" | "D" | "L" | "R" {
@@ -83,77 +82,24 @@ export function rotateSlice({ cachedRotationInfo, dragDeltaRef, sliceGroupsRef }
     if (!info) return;
     const { useDelta, clockwiseSign, sliceKey } = info;
 
-    // if (!sliceKey|| !sliceGroupsRef.current ) {
-    //     return;
-    // }
-    // const sliceKey = "x-0"
-
-    // const axis = activeRotationAxis.current;
-    // const { useDelta, clockwiseSign, sliceKey } = cachedRotationInfo.current;
     const axis = sliceKey[0] as 'x' | 'y' | 'z';
-    // console.log(axis)
 
     const sensitivity = 5.0;
     const delta = useDelta === 'x' ? dragDeltaRef.current[0] : dragDeltaRef.current[1];
-    // console.log(delta)
     const rotDelta = delta * sensitivity * clockwiseSign;
 
-    // const sliceIndex = rotateGroup ? (axis === 'x' ? rotateGroup[0] : axis === 'y' ? rotateGroup[1] : rotateGroup[2]) : null;
-
-    // const sliceKey = `${axis}-${sliceIndex}`;
-
-
     const sliceGroup = sliceGroupsRef.current[sliceKey];
-    // console.log(sliceKey)
-
-    // console.log({sliceIndex})
-    // console.log({sliceKey})
 
     if (!sliceGroup) {
         return;
     }
     sliceGroup.rotation[axis] += rotDelta;
-
 
     sliceGroup.rotation[axis] = THREE.MathUtils.clamp(
         sliceGroup.rotation[axis],
-        -Math.PI,
-        Math.PI
+        -Math.PI *2,
+        Math.PI *2
     );
-}
-
-
-export function rotateSliceP({ rotateGroup, activeRotationAxis, cachedRotationInfo, dragOwnerRef, dragDeltaRef, sliceGroupsRef }: RotateSliceType) {
-    if (!activeRotationAxis.current || !cachedRotationInfo.current || !dragOwnerRef.current) {
-        return;
-    }
-    // const sliceKey = "x-0"
-
-    const axis = activeRotationAxis.current;
-    const { useDelta, clockwiseSign, sliceKey } = cachedRotationInfo.current;
-    // const axis = sliceKey[0] as 'x' | 'y' | 'z'; 
-    // console.log(axis)
-
-    const sensitivity = 5.0;
-    const delta = useDelta === 'x' ? dragDeltaRef.current[0] : dragDeltaRef.current[1];
-    // console.log(delta)
-    const rotDelta = delta * sensitivity * clockwiseSign;
-
-    // const sliceIndex = rotateGroup ? (axis === 'x' ? rotateGroup[0] : axis === 'y' ? rotateGroup[1] : rotateGroup[2]) : null;
-
-    // const sliceKey = `${axis}-${sliceIndex}`;
-
-
-    const sliceGroup = sliceGroupsRef.current[sliceKey];
-    // console.log(sliceKey)
-
-    // console.log({sliceIndex})
-    // console.log({sliceKey})
-
-    if (!sliceGroup) {
-        return;
-    }
-    sliceGroup.rotation[axis] += rotDelta;
 }
 
 export const cleanupAllSlices = (sliceGroupsRef: React.RefObject<{ [key: string]: THREE.Group }>) => {
