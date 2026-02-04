@@ -15,9 +15,10 @@ function App() {
 
   return (
     <div className="w-full h-full">
-      <Canvas camera={{ position: [4, 8, 12] }} onPointerMissed={pointerMissedHandler} shadows>
+      <Canvas camera={{ position: [4, 6, 8] }} onPointerMissed={pointerMissedHandler} shadows>
         <OrbitControls makeDefault
-          minPolarAngle={Math.PI / 6}
+          minPolarAngle={Math.PI / 4}
+          maxPolarAngle={Math.PI / 1.4}
           ref={controlsRef}
         />
         <Environment preset="park" background blur={0.5} />

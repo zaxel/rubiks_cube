@@ -1,6 +1,6 @@
 ﻿import * as THREE from 'three';
 import { FACE_NORMALS } from '../const/faceNormals';
-import type { FaceHit, RotateSliceType } from '../const/types';
+import type { FaceHit, RotateSliceType, RotateSliceTypeU } from '../const/types';
 import { FACE_OFFSETS } from '../const/faceOffsets';
 
 /** Determine which cube face is most facing the camera right now. */
@@ -78,23 +78,74 @@ export function detectPointerOverFace(
 
 
 
-export function rotateSlice({ rotateGroup, activeRotationAxis, cachedRotationInfo, dragOwnerRef, dragDeltaRef, sliceGroupsRef }: RotateSliceType) {
-    if (!activeRotationAxis.current || !cachedRotationInfo.current || !dragOwnerRef.current) {
-        return;
-    }
+export function rotateSlice({ cachedRotationInfo, dragDeltaRef, sliceGroupsRef }: RotateSliceType) {
+    const info = cachedRotationInfo.current;
+    if (!info) return;
+    const { useDelta, clockwiseSign, sliceKey } = info;
 
-    const axis = activeRotationAxis.current;
-    const { useDelta, clockwiseSign } = cachedRotationInfo.current;
+    // if (!sliceKey|| !sliceGroupsRef.current ) {
+    //     return;
+    // }
+    // const sliceKey = "x-0"
+
+    // const axis = activeRotationAxis.current;
+    // const { useDelta, clockwiseSign, sliceKey } = cachedRotationInfo.current;
+    const axis = sliceKey[0] as 'x' | 'y' | 'z';
+    // console.log(axis)
 
     const sensitivity = 5.0;
     const delta = useDelta === 'x' ? dragDeltaRef.current[0] : dragDeltaRef.current[1];
+    // console.log(delta)
     const rotDelta = delta * sensitivity * clockwiseSign;
 
-    const sliceIndex = rotateGroup ? (axis === 'x' ? rotateGroup[0] : axis === 'y' ? rotateGroup[1] : rotateGroup[2]) : null;
+    // const sliceIndex = rotateGroup ? (axis === 'x' ? rotateGroup[0] : axis === 'y' ? rotateGroup[1] : rotateGroup[2]) : null;
+
+    // const sliceKey = `${axis}-${sliceIndex}`;
 
 
-    const sliceKey = `${axis}-${sliceIndex}`;
     const sliceGroup = sliceGroupsRef.current[sliceKey];
+    // console.log(sliceKey)
+
+    // console.log({sliceIndex})
+    // console.log({sliceKey})
+
+    if (!sliceGroup) {
+        return;
+    }
+    sliceGroup.rotation[axis] += rotDelta;
+
+
+    sliceGroup.rotation[axis] = THREE.MathUtils.clamp(
+        sliceGroup.rotation[axis],
+        -Math.PI,
+        Math.PI
+    );
+}
+
+
+export function rotateSliceP({ rotateGroup, activeRotationAxis, cachedRotationInfo, dragOwnerRef, dragDeltaRef, sliceGroupsRef }: RotateSliceType) {
+    if (!activeRotationAxis.current || !cachedRotationInfo.current || !dragOwnerRef.current) {
+        return;
+    }
+    // const sliceKey = "x-0"
+
+    const axis = activeRotationAxis.current;
+    const { useDelta, clockwiseSign, sliceKey } = cachedRotationInfo.current;
+    // const axis = sliceKey[0] as 'x' | 'y' | 'z'; 
+    // console.log(axis)
+
+    const sensitivity = 5.0;
+    const delta = useDelta === 'x' ? dragDeltaRef.current[0] : dragDeltaRef.current[1];
+    // console.log(delta)
+    const rotDelta = delta * sensitivity * clockwiseSign;
+
+    // const sliceIndex = rotateGroup ? (axis === 'x' ? rotateGroup[0] : axis === 'y' ? rotateGroup[1] : rotateGroup[2]) : null;
+
+    // const sliceKey = `${axis}-${sliceIndex}`;
+
+
+    const sliceGroup = sliceGroupsRef.current[sliceKey];
+    // console.log(sliceKey)
 
     // console.log({sliceIndex})
     // console.log({sliceKey})
@@ -125,59 +176,59 @@ export const cleanupAllSlices = (sliceGroupsRef: React.RefObject<{ [key: string]
 
 
 export function getFixedMapId(
-  gridX: number, // 0=left, 2=right
-  gridY: number, // 0=bottom, 2=top
-  gridZ: number, // 0=back, 2=front
-  worldFace: 'F' | 'B' | 'U' | 'D' | 'L' | 'R'
+    gridX: number, // 0=left, 2=right
+    gridY: number, // 0=bottom, 2=top
+    gridZ: number, // 0=back, 2=front
+    worldFace: 'F' | 'B' | 'U' | 'D' | 'L' | 'R'
 ): number {
-  let base: number;
-  switch (worldFace) {
-    case 'F': base = 18; break;
-    case 'B': base = 45; break;  // adjust if your B is different
-    case 'U': base = 0;  break;
-    case 'D': base = 27; break;
-    case 'L': base = 36; break;
-    case 'R': base = 9;  break;
-    default: return -1;
-  }
+    let base: number;
+    switch (worldFace) {
+        case 'F': base = 18; break;
+        case 'B': base = 45; break;  // adjust if your B is different
+        case 'U': base = 0; break;
+        case 'D': base = 27; break;
+        case 'L': base = 36; break;
+        case 'R': base = 9; break;
+        default: return -1;
+    }
 
-  let localCol: number;
-  let localRow: number;
+    let localCol: number;
+    let localRow: number;
 
-  switch (worldFace) {
-    case 'F':
-      localCol = gridX;       // left=0 → col=0
-      localRow = 2 - gridY;   // top=2 → row=0
-      break;
+    switch (worldFace) {
+        case 'F':
+            localCol = gridX;       // left=0 → col=0
+            localRow = 2 - gridY;   // top=2 → row=0
+            break;
 
-    case 'U':
-      localCol = gridX;       // left → left
-      localRow = 2 - gridZ;   // back=0 → row=0 (top when looking down)
-      break;
+        case 'U':
+            localCol = gridX;       // left → left
+            localRow = 2 - gridZ;   // back=0 → row=0 (top when looking down)
+            break;
 
-    // Add other faces one by one, test each
+        // Add other faces one by one, test each
 
-    case 'D':
-      localCol = gridX;
-      localRow = gridZ;       // front=2 → row=0 ? test
-      break;
+        case 'D':
+            localCol = gridX;
+            localRow = gridZ;       // front=2 → row=0 ? test
+            break;
 
-    case 'B':
-      localCol = 2 - gridX;   // mirror left/right
-      localRow = 2 - gridY;
-      break;
+        case 'B':
+            localCol = 2 - gridX;   // mirror left/right
+            localRow = 2 - gridY;
+            break;
 
-    case 'R':
-      localCol = 2 - gridZ;   // back → left ?
-      localRow = 2 - gridY;
-      break;
+        case 'R':
+            localCol = 2 - gridZ;   // back → left ?
+            localRow = 2 - gridY;
+            break;
 
-    case 'L':
-      localCol = gridZ;
-      localRow = 2 - gridY;
-      break;
-  }
+        case 'L':
+            localCol = gridZ;
+            localRow = 2 - gridY;
+            break;
+    }
 
-  const localId = localRow * 3 + localCol;
-  return base + localId;
+    const localId = localRow * 3 + localCol;
+    return base + localId;
 }

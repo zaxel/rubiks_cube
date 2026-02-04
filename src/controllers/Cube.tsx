@@ -4,8 +4,8 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import Cubie from '../components/Cubie';
 import { cleanupAllSlices, detectFrontFace, detectPointerOverFace, getFixedMapId, rotateSlice } from '../utils/cubieHelpFunctions';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { getRotationInfo } from '../utils/getRotationInfo';
-import type { RotationInfoType } from '../const/types';
+import { getRotationInfo  } from '../utils/getRotationInfo';
+import type { FaceHit, RotationInfoType } from '../const/types';
 import { FACE_NORMALS } from '../const/faceNormals';
 
 const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl | null> }) => {
@@ -33,6 +33,9 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
     const clickedFaceRef = useRef<"F" | "B" | "U" | "D" | "L" | "R" | null>(null);
     const currentFrontFaceRef = useRef<'F' | 'B' | 'U' | 'D' | 'L' | 'R' | null>(null);
     const activeRotationAxis = useRef<"x" | "y" | "z" | null>(null);
+
+
+    const clickedCubieFaceRef = useRef<FaceHit | null>(null);
 
     const setActiveRotationAxis = (axis: "x" | "y" | "z" | null) => {
         if (!activeRotationAxis) return;
@@ -175,19 +178,20 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
             const axis = activeRotationAxis.current;
             const sliceIdx = axis === 'x' ? rotateGroup[0] : axis === 'y' ? rotateGroup[1] : rotateGroup[2];
             console.log(axis, sliceIdx)
-            setTimeout(()=>{
-                updateCubeMapPosIdsInSlice(axis, sliceIdx); 
+            setTimeout(() => {
+                updateCubeMapPosIdsInSlice(axis, sliceIdx);
 
-            },16)
+            }, 16)
         }
 
         completingRotationOn.current = false;
-            setDragOwner(null);
-            // setActiveRotationAxis(null)
-            activeRotationAxis.current = null;
-            cachedRotationInfo.current = null; 
-            if (rotateGroup) setRotateGroup(null);
-            if (controlsRef.current) controlsRef.current.enabled = true;
+        setDragOwner(null);
+        // setActiveRotationAxis(null)
+        activeRotationAxis.current = null;
+        cachedRotationInfo.current = null;
+        if (rotateGroup) setRotateGroup(null);
+        if (controlsRef.current) controlsRef.current.enabled = true;
+        clickedCubieFaceRef.current = null;
     }
 
     const onPointerDownHandler = (e: ThreeEvent<PointerEvent>, clickedGroup: THREE.Group) => {
@@ -204,7 +208,7 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
         activeRotationAxis.current = null;
         cachedRotationInfo.current = null;
         prevPointer.current.set(e.pointer.x, e.pointer.y);
-        setDragOwner(dragOwnerRef.current);
+        // setDragOwner(dragOwnerRef.current);
         Object.keys(hasReparentedRef.current).forEach(key => delete hasReparentedRef.current[key]);
 
         // ── Detect current front face from camera direction ──
@@ -214,7 +218,9 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
         // ── Detect current cubie face under pointer ──
         const coubieFace = detectPointerOverFace(e.pointer, camera, scene);
         if (coubieFace) {
-            console.log(coubieFace.cubeMapPosId);
+            clickedCubieFaceRef.current = coubieFace;
+            console.log(coubieFace);
+            // console.log(coubieFace.cubeMapPosId);
         }
 
         // ── Set rotateGroup from this cubie's current position ──
@@ -222,7 +228,7 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
             .find(([_, group]) => group === dragOwnerRef.current)?.[0];
 
         // console.log(currentFrontFaceRef.current)
-        console.log(dragOwnerRef.current)
+        // console.log(dragOwnerRef.current)
         // console.log(currentKey)
 
         if (currentKey) {
@@ -260,10 +266,16 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
                     const isHorizontal = absDx > absDy;
                     const face = clickedFaceRef.current;
                     const dragType = isHorizontal ? 'horizontal' : 'vertical';
-                    const info = getRotationInfo(face, dragType);
+                    const dragSign = isHorizontal 
+                        ? dx > 0 ? 1: -1
+                        : dy > 0 ? 1: -1
+
+                    console.log(clickedCubieFaceRef.current)
+                    // const info = getRotationInfo(face, dragType);
+                    const info = getRotationInfo(face, dragType, clickedCubieFaceRef.current);
 
                     // console.log({dx, dy});
-                    // console.log({info});
+                    // console.log(info);
                     // console.log({ face });
 
                     // Lock in both the axis and the full RotationInfo
@@ -275,7 +287,7 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
 
             // Apply rotation if axis is locked
             if (activeRotationAxis.current) {
-                rotateSlice({ rotateGroup, activeRotationAxis, cachedRotationInfo, dragOwnerRef, dragDeltaRef, sliceGroupsRef });
+                rotateSlice({ cachedRotationInfo, dragDeltaRef, sliceGroupsRef });  
             }
         }
 
@@ -299,7 +311,7 @@ const Cube = ({ controlsRef }: { controlsRef: React.RefObject<OrbitControlsImpl 
 
         window.addEventListener('pointerup', onPointerUp);
         return () => window.removeEventListener('pointerup', onPointerUp);
-    }, []); 
+    }, []);
 
 
 

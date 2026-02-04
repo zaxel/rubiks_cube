@@ -3,11 +3,13 @@ import { type ThreeEvent } from '@react-three/fiber';
 
 export type colorsType = "yellow" | "white" | "blue" | "green" | "orange" | "red";
 
-export type RotationInfoType = {
-    worldAxis: "x" | "y" | "z";   
+export type RotationInfoType = { 
+    worldAxis: "x" | "y" | "z";
     useDelta: "x" | "y";
     clockwiseSign: 1 | -1;
+    sliceKey: string;
 };
+
 
 // export type CubeType = {
 //     rotateGroup: [number, number, number] | null,
@@ -37,27 +39,46 @@ export type CubieType = {
     x: number,
     y: number,
     z: number,
-    onPointerDown: (e: ThreeEvent<PointerEvent>, clickedGroup: THREE.Group) => void, 
+    onPointerDown: (e: ThreeEvent<PointerEvent>, clickedGroup: THREE.Group) => void,
     setCubieRefsRef: (key: string, value: THREE.Group) => void,
     deleteCubieRefsRef: (key: string) => void,
 }
 
 
-export type RotateSliceType = {
+export type RotateSliceTypeP = {
     rotateGroup: [number, number, number] | null,
-    activeRotationAxis: React.RefObject<"x" | "y" | "z" | null>, 
-     cachedRotationInfo: React.RefObject<RotationInfoType | null>, 
-     dragOwnerRef: React.RefObject<THREE.Group | null>, 
-     dragDeltaRef: (delta: [number, number]) => void, 
-     sliceGroupsRef: React.RefObject<{ [key: string]: THREE.Group }>
+    activeRotationAxis: React.RefObject<"x" | "y" | "z" | null>,
+    cachedRotationInfo: React.RefObject<RotationInfoType | null>,
+    dragOwnerRef: React.RefObject<THREE.Group | null>,
+    dragDeltaRef: (delta: [number, number]) => void,
+    sliceGroupsRef: React.RefObject<{ [key: string]: THREE.Group }> 
 }
 
-export interface FaceHit {
-  face: 'F' | 'B' | 'U' | 'D' | 'L' | 'R';
-  cubieGroup: THREE.Group;       // the <group> of the cubie that was hit
-  faceMesh: THREE.Mesh;          // the actual plane mesh (sticker)
-  point: THREE.Vector3;          // world-space intersection point (optional, useful for drag start pos)
-  axis: 'x' | 'y' | 'z';
-  sign: 1 | -1;
-  cubeMapPosId: number;
+
+
+export type RotateSliceType = {
+    cachedRotationInfo: React.RefObject<RotationInfoType | null>,
+    dragDeltaRef: (delta: [number, number]) => void,
+    sliceGroupsRef: React.RefObject<{ [key: string]: THREE.Group }>
 }
+
+
+
+export interface FaceHit {
+    face: 'F' | 'B' | 'U' | 'D' | 'L' | 'R';
+    cubieGroup: THREE.Group;
+    faceMesh: THREE.Mesh;
+    point: THREE.Vector3;
+    axis: 'x' | 'y' | 'z';
+    sign: 1 | -1;
+    cubeMapPosId: number;
+}
+
+
+export type Enumerate<N extends number, Acc extends number[] = []> = Acc['length'] extends N
+    ? Acc[number]
+    : Enumerate<N, [...Acc, Acc['length']]>;
+
+export type IntRange<F extends number, T extends number> = Exclude<Enumerate<T>, Enumerate<F>>;
+
+export type ZeroToFiftyThree = IntRange<0, 53>;
