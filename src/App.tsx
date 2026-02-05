@@ -32,6 +32,26 @@ function App() {
     return () => resizeObserver.disconnect();
   }, []);
 
+  useEffect(() => {
+    const canvas = document.querySelector('canvas');
+    if (!canvas) return;
+
+    const preventTouch = (e: TouchEvent) => {
+      e.preventDefault();
+    };
+
+    // Prevent all default touch behaviors on the canvas
+    canvas.addEventListener('touchstart', preventTouch, { passive: false });
+    canvas.addEventListener('touchmove', preventTouch, { passive: false });
+    canvas.addEventListener('touchend', preventTouch, { passive: false });
+
+    return () => {
+      canvas.removeEventListener('touchstart', preventTouch);
+      canvas.removeEventListener('touchmove', preventTouch);
+      canvas.removeEventListener('touchend', preventTouch);
+    };
+  }, []);
+
 
 
   const pointerMissedHandler = () => {
@@ -50,7 +70,7 @@ function App() {
     setHasMoveHistory(false);
   }
 
-   const handleCubeSolved = () => {
+  const handleCubeSolved = () => {
     setIsSolved(true);
   };
 
@@ -63,7 +83,7 @@ function App() {
         numberOfPieces={isSolved ? 2000 : 0}
         recycle={false}
         onConfettiComplete={(confetti) => {
-          setIsSolved(false); 
+          setIsSolved(false);
           confetti?.reset();
         }}
       />
@@ -75,7 +95,13 @@ function App() {
           Solve
         </button>
       </div>
-      <Canvas camera={{ position: [4, 5, 7] }} onPointerMissed={pointerMissedHandler} shadows>
+      <Canvas 
+        camera={{ position: [4, 5, 7] }} 
+        onPointerMissed={pointerMissedHandler} 
+        shadows
+        gl={{ preserveDrawingBuffer: true }}
+        style={{ touchAction: 'none', userSelect: 'none' }}
+      >
         <CameraController width={size.width} />
         <OrbitControls makeDefault
           minPolarAngle={Math.PI / 3.8}
@@ -83,6 +109,8 @@ function App() {
           minDistance={6}
           maxDistance={14}
           enablePan={false}
+          enableDamping={true}
+          dampingFactor={0.2}
           ref={controlsRef}
         />
         {/* <Environment preset="park" background blur={0.5} /> */}

@@ -167,41 +167,6 @@ export function getFixedMapId(
     return base + localId;
 }
 
-
-// export function rebuildCubieKeysFromPositions({cubieRefsRef, cubiePositionsRef}: RebuildCubieKeysFromPositionsProps) {
-//     const newRefs: Record<string, THREE.Group> = {};
-//     const newPositions: Record<string, [number, number, number]> = {};
-
-//     Object.values(cubieRefsRef.current).forEach((group) => {
-//         if (!group) return;
-
-//         group.updateWorldMatrix(true, false);
-//         const worldPos = new THREE.Vector3();
-//         group.getWorldPosition(worldPos);
-
-//         // Snap with rounding, but clamp to valid range to avoid -1 or 3
-//         const snap = (v: number) => {
-//             let idx = Math.round((v / cubieWidth) + offset);
-//             idx = Math.max(0, Math.min(dim - 1, idx)); // force clamp
-//             return idx;
-//         };
-
-//         const gx = snap(worldPos.x);
-//         const gy = snap(worldPos.y);
-//         const gz = snap(worldPos.z);
-
-//         const key = `${gx}-${gy}-${gz}`;
-
-//         newRefs[key] = group;
-//         newPositions[key] = [gx, gy, gz];
-//     });
-
-//     cubieRefsRef.current = newRefs;
-//     cubiePositionsRef.current = newPositions;
-// }
-
-
-
 export function rebuildCubieKeysFromPositions({
     cubieRefsRef,
     cubieWidth,
@@ -245,7 +210,6 @@ export function rebuildCubieKeysFromPositions({
 
     return { newRefs, newPositions };
 }
-
 
 export function updateCubeMapPosIdsInSlice({
     axis,

@@ -8,6 +8,7 @@ import { getRotationInfo } from '../utils/getRotationInfo';
 import type { CubeHandle, FaceHit, Move, MoveHistory, RotationInfoType } from '../const/types';
 import { cubieWidth, dim, offset } from '../const';
 import { checkIfCubeSolved } from '../utils/isCubeSolved';
+// import { Text } from '@react-three/drei';
 
 
 
@@ -17,8 +18,8 @@ const Cube = forwardRef<CubeHandle,
         onMoveHistoryChange?: (hasHistory: boolean) => void,
         onSolved?: () => void,
     }>(
-        ({ controlsRef, onMoveHistoryChange, onSolved}, ref) => {
-            const { camera, scene} = useThree();
+        ({ controlsRef, onMoveHistoryChange, onSolved }, ref) => {
+            const { camera, scene } = useThree();
 
             const prevPointer = useRef(new THREE.Vector2());
             const isDragging = useRef(false);
@@ -44,6 +45,16 @@ const Cube = forwardRef<CubeHandle,
             const moveHistoryRef = useRef<MoveHistory>([]);
             const isAnimatingRef = useRef(false);
             const animationQueueRef = useRef<Move[]>([]);
+
+            // const [debugInfo, setDebugInfo] = useState<string>('text');
+            const isSolvingRef = useRef(false);
+            const lastSolvedCheckRef = useRef<number>(0);
+            const hasCelebratedRef = useRef(false);
+
+
+            useEffect(() => {
+                lastSolvedCheckRef.current = Date.now();
+            }, [])
 
             const setDragOwner = (group: THREE.Group | null) => {
                 dragOwnerRef.current = group;
@@ -225,6 +236,7 @@ const Cube = forwardRef<CubeHandle,
 
                 // Clear history when scrambling
                 moveHistoryRef.current = [];
+                hasCelebratedRef.current = false;
 
                 const moves: Move[] = [];
                 let lastAxis: 'x' | 'y' | 'z' | null = null;
@@ -285,7 +297,6 @@ const Cube = forwardRef<CubeHandle,
                     moveHistoryRef.current.push({ axis, sliceIndex, direction });
                 }
 
-                console.log('Move history:', moveHistoryRef.current);
                 onMoveHistoryChange?.(moveHistoryRef.current.length > 0);
             };
 
@@ -300,7 +311,8 @@ const Cube = forwardRef<CubeHandle,
                     return;
                 }
 
-                // Reverse the moves and invert directions
+                isSolvingRef.current = true;
+
                 const reverseMoves = moveHistoryRef.current
                     .slice()
                     .reverse()
@@ -315,8 +327,23 @@ const Cube = forwardRef<CubeHandle,
                     if (index >= reverseMoves.length) {
                         console.log('Solve complete!');
                         moveHistoryRef.current = [];
+                        isSolvingRef.current = false;
                         onMoveHistoryChange?.(false);
-                        onSolved?.();
+
+                        // CHECK IF SOLVED AND CELEBRATE
+                        setTimeout(() => {
+                            const solved = checkIfCubeSolved({ cubieRefsRef, cubieWidth, offset });
+                            if (solved && !hasCelebratedRef.current) {
+                                hasCelebratedRef.current = true;
+                                console.log('🎉 Cube auto-solved!');
+                                onSolved?.(); // This triggers confetti
+
+                                setTimeout(() => {
+                                    hasCelebratedRef.current = false;
+                                }, 2000);
+                            }
+                        }, 100);
+
                         return;
                     }
                     executeMove(reverseMoves[index], () => executeNext(index + 1));
@@ -336,10 +363,24 @@ const Cube = forwardRef<CubeHandle,
 
                 const sliceKey = `${axis}-${sliceIndex}`;
                 const sliceGroup = sliceGroupsRef.current[sliceKey];
-                if (!sliceGroup) return;
+                if (!sliceGroup || !hasReparentedRef.current[sliceKey]) {
+                    completingRotationOn.current = false;
+                    isDragging.current = false;
+                    setDragOwner(null);
+                    activeRotationAxis.current = null;
+                    cachedRotationInfo.current = null;
+                    setRotateGroup(null);
+                    if (controlsRef.current) controlsRef.current.enabled = true;
+                    return;
+                }
 
                 const finalRotation = sliceGroup.rotation[axis];
-                recordMove(axis, sliceIndex, finalRotation);
+
+                if (!isSolvingRef.current && Math.abs(finalRotation) > 0.01) {
+                    recordMove(axis, sliceIndex, finalRotation);
+                } else {
+                    console.log('CANCELLED - no record');
+                }
 
                 const sceneRoot = sliceGroup.parent;
                 if (!sceneRoot) return;
@@ -348,9 +389,6 @@ const Cube = forwardRef<CubeHandle,
                 sliceGroup.getWorldQuaternion(sliceQuat);
 
                 [...sliceGroup.children].forEach((child) => {
-                    // const keyEntry = Object.entries(cubieRefsRef.current).find(([_, g]) => g === child);
-                    // const key = keyEntry ? keyEntry[0] : null;
-
                     child.updateWorldMatrix(true, false);
                     const worldPos = new THREE.Vector3();
                     const worldQuat = new THREE.Quaternion();
@@ -382,16 +420,23 @@ const Cube = forwardRef<CubeHandle,
                     }, 16);
                 }
 
-                setTimeout(() => {
-                    const solved = checkIfCubeSolved({ cubieRefsRef, cubieWidth, offset });
-                    if (solved) {
-                        moveHistoryRef.current = [];
-                        onMoveHistoryChange?.(false);
-                        console.log('🎉 Cube solved by manual moves!');
-                        onSolved?.();
-                        // Could trigger celebration animation, confetti, etc.
+                if (!isSolvingRef.current) {
+                    const now = Date.now();
+                    if (now - lastSolvedCheckRef.current > 300) {
+                        lastSolvedCheckRef.current = now;
+                        const solved = checkIfCubeSolved({ cubieRefsRef, cubieWidth, offset });
+                        if (solved && !hasCelebratedRef.current) {
+                            hasCelebratedRef.current = true;
+                            moveHistoryRef.current = [];
+                            onMoveHistoryChange?.(false);
+                            onSolved?.();
+
+                            setTimeout(() => {
+                                hasCelebratedRef.current = false;
+                            }, 2000);
+                        }
                     }
-                }, 100);
+                }
 
                 completingRotationOn.current = false;
                 isDragging.current = false;
@@ -467,7 +512,7 @@ const Cube = forwardRef<CubeHandle,
 
                 // If not dragging, we're done for this frame
                 if (!dragOwnerRef.current || !isDragging.current) {
-                    prevPointer.current.set(state.pointer.x, state.pointer.y);
+                    // prevPointer.current.set(state.pointer.x, state.pointer.y);
                     return;
                 }
 
@@ -580,6 +625,7 @@ const Cube = forwardRef<CubeHandle,
                             y={y}
                             z={z}
                             onPointerDown={onPointerDownHandler}
+                            // onPointerMove={onPointerDownHandler}
                             setCubieRefsRef={setCubieRefsRef}
                             deleteCubieRefsRef={deleteCubieRefsRef}
                         />
@@ -597,6 +643,20 @@ const Cube = forwardRef<CubeHandle,
 
             return (
                 <>
+                    {/* DEBUG INFO TOUCHSCREENS */}
+                    {/* <mesh position={[0, 5, 0]}>
+                        <planeGeometry args={[10, 3]} />
+                        <meshBasicMaterial color="black" opacity={0.7} transparent />
+                    </mesh>
+                    <Text
+                        position={[0, 5, 0.1]}
+                        fontSize={0.3}
+                        color="white"
+                        anchorX="center"
+                        anchorY="middle"
+                    >
+                        {debugInfo}
+                    </Text> */}
                     {Array.from({ length: dim }, (_, i) => (
                         <group key={`slice-x-${i}`} ref={(el) => { if (el) sliceGroupsRef.current[`x-${i}`] = el; }} />
                     ))}
