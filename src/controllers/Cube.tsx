@@ -348,8 +348,8 @@ const Cube = forwardRef<CubeHandle,
                 sliceGroup.getWorldQuaternion(sliceQuat);
 
                 [...sliceGroup.children].forEach((child) => {
-                    const keyEntry = Object.entries(cubieRefsRef.current).find(([_, g]) => g === child);
-                    const key = keyEntry ? keyEntry[0] : null;
+                    // const keyEntry = Object.entries(cubieRefsRef.current).find(([_, g]) => g === child);
+                    // const key = keyEntry ? keyEntry[0] : null;
 
                     child.updateWorldMatrix(true, false);
                     const worldPos = new THREE.Vector3();
@@ -483,9 +483,9 @@ const Cube = forwardRef<CubeHandle,
                         const isHorizontal = absDx > absDy;
                         const face = clickedFaceRef.current;
                         const dragType = isHorizontal ? 'horizontal' : 'vertical';
-                        const dragSign = isHorizontal
-                            ? dx > 0 ? 1 : -1
-                            : dy > 0 ? 1 : -1
+                        // const dragSign = isHorizontal
+                        //     ? dx > 0 ? 1 : -1
+                        //     : dy > 0 ? 1 : -1
 
                         const info = getRotationInfo(face, dragType, clickedCubieFaceRef.current);
 

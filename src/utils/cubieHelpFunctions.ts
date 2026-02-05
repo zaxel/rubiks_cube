@@ -1,6 +1,6 @@
 ﻿import * as THREE from 'three';
 import { FACE_NORMALS } from '../const/faceNormals';
-import type { FaceHit, RebuildCubieKeysFromPositionsProps, RotateSliceType } from '../const/types';
+import type { FaceHit, RotateSliceType } from '../const/types';
 
 /** Determine which cube face is most facing the camera right now. */
 export function detectFrontFace(camera: THREE.Camera): "F" | "B" | "U" | "D" | "L" | "R" {

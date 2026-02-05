@@ -1,6 +1,6 @@
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { Canvas } from '@react-three/fiber'
-import { ContactShadows, Environment, Html, OrbitControls, Stats } from '@react-three/drei'
+import { ContactShadows, Environment, Html, OrbitControls } from '@react-three/drei'
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Cube from './controllers/Cube';
 import type { CubeHandle } from './const/types';
