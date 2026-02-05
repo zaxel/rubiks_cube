@@ -1,15 +1,38 @@
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { Canvas } from '@react-three/fiber'
-import { Environment, Html, OrbitControls, Stats } from '@react-three/drei'
-import { Suspense, useRef, useState } from 'react';
+import { ContactShadows, Environment, Html, OrbitControls, Stats } from '@react-three/drei'
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Cube from './controllers/Cube';
 import type { CubeHandle } from './const/types';
+import Confetti from 'react-confetti'
+import CameraController from './controllers/CameraController';
 
 function App() {
   const controlsRef = useRef<OrbitControlsImpl>(null)
   const cubeRef = useRef<CubeHandle>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const [hasMoveHistory, setHasMoveHistory] = useState(false);
+  const [isSolved, setIsSolved] = useState(false);
+  const [size, setSize] = useState({ height: 600, width: 800 });
+
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        setSize({ width, height });
+      }
+    });
+
+    resizeObserver.observe(containerRef.current);
+
+    return () => resizeObserver.disconnect();
+  }, []);
+
+
 
   const pointerMissedHandler = () => {
     if (!controlsRef || !controlsRef.current) return;
@@ -17,19 +40,33 @@ function App() {
   };
 
   const onScrambleClickHandler = () => {
-    if(cubeRef.current?.getMoveHistory().length)
+    if (cubeRef.current?.getMoveHistory().length)
       return;
-      setHasMoveHistory(true);
-      cubeRef.current?.scrambleCube(20)
+    setHasMoveHistory(true);
+    cubeRef.current?.scrambleCube(20)
   }
   const onSolveClickHandler = () => {
     cubeRef.current?.solveCube();
     setHasMoveHistory(false);
   }
-  
+
+   const handleCubeSolved = () => {
+    setIsSolved(true);
+  };
+
 
   return (
-    <div className="w-full h-full">
+    <div className="w-full h-full" ref={containerRef} >
+      <Confetti
+        width={size.width}
+        height={size.height}
+        numberOfPieces={isSolved ? 2000 : 0}
+        recycle={false}
+        onConfettiComplete={(confetti) => {
+          setIsSolved(false); 
+          confetti?.reset();
+        }}
+      />
       <div className='absolute top-5 right-5 z-100 flex gap-4'>
         <button disabled={hasMoveHistory} onClick={onScrambleClickHandler} className='bg-gray-800 hover:bg-gray-700 disabled:bg-gray-700 disabled:cursor-not-allowed font-semibold text-3xl text-white text-center tracking-wide w-40 px-4! py-2! rounded transition-colors cursor-pointer'>
           Scramble
@@ -39,6 +76,7 @@ function App() {
         </button>
       </div>
       <Canvas camera={{ position: [4, 5, 7] }} onPointerMissed={pointerMissedHandler} shadows>
+        <CameraController width={size.width} />
         <OrbitControls makeDefault
           minPolarAngle={Math.PI / 3.8}
           maxPolarAngle={Math.PI / 1.4}
@@ -47,7 +85,9 @@ function App() {
           enablePan={false}
           ref={controlsRef}
         />
-        <Environment preset="park" background blur={0.5} />
+        {/* <Environment preset="park" background blur={0.5} /> */}
+        <Environment preset="apartment" background blur={0.3} />
+        <ContactShadows position-y={-6} opacity={0.4} blur={2} />
         <directionalLight
           position={[10, 15, 10]}
           intensity={1.2}
@@ -61,7 +101,7 @@ function App() {
           shadow-camera-top={30}
           shadow-camera-bottom={-30}
         />
-        <Stats />
+        {/* <Stats /> */}
         <Suspense fallback={<Html center>
           <div className="text-2xl text-gray-200">
             Loading…
@@ -71,6 +111,7 @@ function App() {
             controlsRef={controlsRef}
             ref={cubeRef}
             onMoveHistoryChange={setHasMoveHistory}
+            onSolved={handleCubeSolved}
           />
         </Suspense>
       </Canvas>

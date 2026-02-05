@@ -8,7 +8,7 @@ import { getFixedMapId } from '../utils/cubieHelpFunctions';
 
 
 const Cubie = ({ x, y, z, pos, width, onPointerDown, setCubieRefsRef, deleteCubieRefsRef }: CubieType) => {
-    const lineWidth = 8;
+    const lineWidth = 5;
     const groupRef = useRef<THREE.Group>(null!);
 
     const handlePointerOver = useCallback(() => {

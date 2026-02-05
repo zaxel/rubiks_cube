@@ -1,7 +1,7 @@
 ﻿import * as THREE from 'three';
 import { type ThreeEvent } from '@react-three/fiber';
 
-export type colorsType = "yellow" | "white" | "blue" | "green" | "orange" | "red";
+export type colorsType = "#FFFF00" | "#CDCDCD" | "#0349BA" | "#04C53D" | "#B3B500" | "#FF2C2D";
 
 export type RotationInfoType = { 
     worldAxis: "x" | "y" | "z";
