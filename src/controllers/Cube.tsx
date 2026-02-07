@@ -6,7 +6,7 @@ import { cleanupAllSlices, detectFrontFace, detectPointerOverFace, rebuildCubieK
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { getRotationInfo } from '../utils/getRotationInfo';
 import type { CubeHandle, FaceHit, Move, MoveHistory, RotationInfoType } from '../const/types';
-import { cubieWidth, dim, offset } from '../const';
+import { cubieWidth, dim, offset, spacing } from '../const';
 import { checkIfCubeSolved } from '../utils/isCubeSolved';
 // import { Text } from '@react-three/drei';
 
@@ -613,14 +613,13 @@ const Cube = forwardRef<CubeHandle,
                     resetRotation();
                 }
             }
-
             const cubies = Array.from({ length: dim }, (_, x) =>
                 Array.from({ length: dim }, (_, y) =>
                     Array.from({ length: dim }, (_, z) => (
                         <Cubie
                             width={cubieWidth}
                             key={`${x}-${y}-${z}`}
-                            pos={[(x - offset) * cubieWidth, (y - offset) * cubieWidth, (z - offset) * cubieWidth]}
+                            pos={[(x - offset) * cubieWidth * spacing, (y - offset) * cubieWidth * spacing, (z - offset) * cubieWidth * spacing]}
                             x={x}
                             y={y}
                             z={z}

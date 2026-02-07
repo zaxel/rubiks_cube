@@ -4,12 +4,11 @@ import { useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { CubieType } from '../const/types';
 import { getFixedMapId } from '../utils/cubieHelpFunctions';
-import { dim } from '../const';
+import { dim, lineWidth } from '../const';
 
 
 
 const Cubie = ({ x, y, z, pos, width, onPointerDown, setCubieRefsRef, deleteCubieRefsRef }: CubieType) => {
-    const lineWidth = 5;
     const groupRef = useRef<THREE.Group>(null!);
 
     const handlePointerOver = useCallback(() => {
